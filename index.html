@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spin to Win · Brownie Heaven</title>
+<style>
+  :root{
+    --bg:#1a1320;
+    --card:#241a2e;
+    --gold:#f4b942;
+    --ink:#f6f1ea;
+    --muted:#b8a9c4;
+    --green:#2ecc71;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0;min-height:100vh;
+    background:radial-gradient(circle at 50% 0%, #2c2138, var(--bg));
+    color:var(--ink);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
+    display:flex;flex-direction:column;align-items:center;
+    padding:20px 16px 40px;
+  }
+  h1{
+    font-size:clamp(22px,6vw,32px);font-weight:800;letter-spacing:.5px;margin:2px 0;
+    background:linear-gradient(90deg,var(--gold),#ff8a5c);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .sub{color:var(--muted);font-size:13px;margin-bottom:16px;}
+
+  /* gear */
+  .gear{
+    position:fixed;top:14px;right:14px;width:42px;height:42px;border-radius:12px;
+    background:var(--card);border:1px solid #3a2c4a;color:var(--gold);
+    font-size:20px;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:20;
+  }
+
+  /* bill gate */
+  .gate{
+    width:min(92vw,420px);background:var(--card);border:1px solid #3a2c4a;
+    border-radius:16px;padding:14px;margin-bottom:18px;
+  }
+  .gate label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px;}
+  .billrow{display:flex;gap:8px;}
+  .billrow input{
+    flex:1;background:#150f1d;border:1px solid #3a2c4a;border-radius:10px;
+    color:var(--ink);font-size:18px;padding:11px 12px;outline:none;
+  }
+  .billrow input:focus{border-color:var(--gold);}
+  .billrow button{
+    background:var(--gold);color:#1a1320;border:none;border-radius:10px;
+    font-weight:800;font-size:15px;padding:0 18px;cursor:pointer;
+  }
+  .status{margin-top:10px;font-size:14px;font-weight:600;min-height:20px;}
+  .status.ok{color:var(--green);}
+  .status.no{color:#ff8a8a;}
+
+  .stage{position:relative;width:min(86vw,400px);aspect-ratio:1;opacity:.45;transition:opacity .3s;pointer-events:none;}
+  .stage.live{opacity:1;pointer-events:auto;}
+  .pointer{
+    position:absolute;top:-4px;left:50%;transform:translateX(-50%);
+    width:0;height:0;border-left:17px solid transparent;border-right:17px solid transparent;
+    border-top:30px solid var(--gold);z-index:5;filter:drop-shadow(0 2px 3px rgba(0,0,0,.5));
+  }
+  canvas{
+    width:100%;height:100%;border-radius:50%;
+    box-shadow:0 0 0 10px #120d18, 0 0 0 14px var(--gold), 0 18px 40px rgba(0,0,0,.55);
+    transition:transform 5s cubic-bezier(.17,.67,.12,1);
+  }
+  .hub{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    width:30%;height:30%;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #3a2c4a, #150f1d);
+    border:4px solid var(--gold);z-index:6;display:flex;align-items:center;justify-content:center;
+    color:var(--gold);font-weight:800;font-size:clamp(12px,3.2vw,16px);letter-spacing:1px;
+    user-select:none;cursor:pointer;text-align:center;
+  }
+  .hub:active{transform:translate(-50%,-50%) scale(.95);}
+
+  .result{margin-top:20px;min-height:60px;text-align:center;font-size:clamp(19px,5vw,26px);
+    font-weight:700;opacity:0;transition:opacity .3s;}
+  .result.show{opacity:1;}
+  .result small{display:block;color:var(--muted);font-size:13px;font-weight:500;margin-bottom:3px;}
+  .reset{
+    margin-top:14px;background:transparent;border:1px solid #3a2c4a;color:var(--ink);
+    border-radius:10px;padding:10px 20px;font-size:14px;font-weight:600;cursor:pointer;display:none;
+  }
+  .reset.show{display:inline-block;}
+
+  /* settings overlay */
+  .overlay{
+    position:fixed;inset:0;background:rgba(10,7,14,.8);z-index:30;display:none;
+    align-items:flex-start;justify-content:center;padding:24px 14px;overflow:auto;
+  }
+  .overlay.show{display:flex;}
+  .panel{width:min(94vw,440px);background:var(--card);border:1px solid #3a2c4a;border-radius:18px;padding:20px;}
+  .panel h2{margin:0 0 4px;font-size:19px;}
+  .panel p{margin:0 0 16px;color:var(--muted);font-size:13px;}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+  .field input{width:100%;background:#150f1d;border:1px solid #3a2c4a;border-radius:9px;
+    color:var(--ink);font-size:15px;padding:10px 11px;outline:none;}
+  .field input:focus{border-color:var(--gold);}
+  .swatch{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:middle;}
+  .save{width:100%;margin-top:6px;background:var(--gold);color:#1a1320;border:none;border-radius:11px;
+    font-weight:800;font-size:16px;padding:13px;cursor:pointer;}
+  .divider{height:1px;background:#3a2c4a;margin:16px 0;}
+</style>
+</head>
+<body>
+  <div class="gear" id="gear">⚙</div>
+
+  <h1>Spin to Win</h1>
+  <div class="sub">Brownie Heaven · spin &amp; win a treat</div>
+
+  <div class="gate">
+    <label>Enter purchase amount (₹)</label>
+    <div class="billrow">
+      <input id="bill" type="number" inputmode="numeric" placeholder="e.g. 650">
+      <button id="checkBtn">Check</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="600" height="600"></canvas>
+    <div class="hub" id="spinBtn">SPIN</div>
+  </div>
+
+  <div class="result" id="result"></div>
+  <button class="reset" id="resetBtn">Next customer ↺</button>
+
+  <!-- settings -->
+  <div class="overlay" id="overlay">
+    <div class="panel">
+      <h2>Settings</h2>
+      <p>Change the minimum amount and the 8 prizes. Saved on this device.</p>
+      <div class="field">
+        <label>Minimum purchase to play (₹)</label>
+        <input id="cfgThreshold" type="number" inputmode="numeric">
+      </div>
+      <div class="divider"></div>
+      <div id="cfgPrizes"></div>
+      <button class="save" id="saveBtn">Save</button>
+    </div>
+  </div>
+
+<script>
+  const COLORS=["#e63946","#f4a261","#2a9d8f","#9d4edd","#e76f51","#118ab2","#e9c46a","#06a77d"];
+  const DEFAULTS={
+    threshold:500,
+    prizes:["Cheesecake","Medovik","Eclair","Chocolate Truffle (½ Kg)",
+            "Classic Brownie","Vanilla Ice Cream Scoop","Mini Pastry Cup","Better Luck Next Time"]
+  };
+
+  function load(){
+    try{const s=localStorage.getItem('bh_wheel');if(s)return{...DEFAULTS,...JSON.parse(s)};}catch(e){}
+    return JSON.parse(JSON.stringify(DEFAULTS));
+  }
+  function persist(){try{localStorage.setItem('bh_wheel',JSON.stringify(config));}catch(e){}}
+
+  let config=load();
+  const n=8, deg=360/n;
+  const canvas=document.getElementById("wheel"), ctx=canvas.getContext("2d");
+  const r=300, seg=(2*Math.PI)/n;
+
+  function splitTwo(t){
+    const w=t.split(' ');if(w.length<2)return[t];
+    let best=[t],bd=1e9;
+    for(let i=1;i<w.length;i++){
+      const a=w.slice(0,i).join(' '),b=w.slice(i).join(' ');
+      const d=Math.abs(a.length-b.length);if(d<bd){bd=d;best=[a,b];}
+    }
+    return best;
+  }
+  function drawLabel(text){
+    const maxW=r-105;
+    let lines=(text.length>11&&text.includes(' '))?splitTwo(text):[text];
+    let font=30;
+    ctx.textAlign="right";ctx.textBaseline="middle";
+    while(font>11){
+      ctx.font=`bold ${font}px Segoe UI,sans-serif`;
+      if(lines.every(l=>ctx.measureText(l).width<=maxW))break;
+      font--;
+    }
+    const lh=font*1.05, y0=-((lines.length-1)*lh)/2;
+    ctx.fillStyle="#fff";
+    lines.forEach((l,i)=>ctx.fillText(l,r-26,y0+i*lh));
+  }
+  function draw(){
+    ctx.clearRect(0,0,600,600);
+    for(let i=0;i<n;i++){
+      const start=i*seg-Math.PI/2-seg/2;
+      ctx.beginPath();ctx.moveTo(r,r);ctx.arc(r,r,r-6,start,start+seg);ctx.closePath();
+      ctx.fillStyle=COLORS[i];ctx.fill();
+      ctx.save();ctx.translate(r,r);ctx.rotate(start+seg/2);
+      drawLabel(config.prizes[i]);ctx.restore();
+    }
+  }
+  draw();
+
+  // ---- bill gate ----
+  let eligible=false, spinning=false;
+  const billEl=document.getElementById("bill");
+  const statusEl=document.getElementById("status");
+  const stage=document.getElementById("stage");
+
+  function checkBill(){
+    const amt=parseFloat(billEl.value)||0;
+    if(amt>=config.threshold){
+      eligible=true;stage.classList.add("live");
+      statusEl.className="status ok";statusEl.textContent="✓ Eligible — spin the wheel!";
+    }else{
+      eligible=false;stage.classList.remove("live");
+      const left=config.threshold-amt;
+      statusEl.className="status no";
+      statusEl.textContent=amt>0?`Add ₹${left} more to reach ₹${config.threshold}.`
+                                 :`Minimum ₹${config.threshold} purchase to play.`;
+    }
+  }
+  document.getElementById("checkBtn").addEventListener("click",checkBill);
+  billEl.addEventListener("input",checkBill);
+
+  // ---- spin ----
+  let currentRot=0;
+  const resultEl=document.getElementById("result");
+  const resetBtn=document.getElementById("resetBtn");
+
+  function spin(){
+    if(!eligible||spinning)return;
+    spinning=true;resultEl.classList.remove("show");
+    const winner=Math.floor(Math.random()*n);
+    const turns=5+Math.floor(Math.random()*3);
+    const base=((currentRot%360)+360)%360;
+    const desired=((360-winner*deg)%360+360)%360;
+    const delta=((desired-base)%360+360)%360;
+    currentRot+=turns*360+delta;
+    canvas.style.transform=`rotate(${currentRot}deg)`;
+    setTimeout(()=>{
+      const p=config.prizes[winner];
+      const consolation=/better luck|try again/i.test(p);
+      resultEl.innerHTML=consolation
+        ? `<small>Result</small>${p} 🙂`
+        : `<small>You won</small>${p} 🎉`;
+      resultEl.classList.add("show");
+      resetBtn.classList.add("show");
+      eligible=false;stage.classList.remove("live");
+      spinning=false;
+    },5100);
+  }
+  document.getElementById("spinBtn").addEventListener("click",spin);
+  canvas.addEventListener("click",spin);
+
+  resetBtn.addEventListener("click",()=>{
+    billEl.value="";statusEl.textContent="";statusEl.className="status";
+    resultEl.classList.remove("show");resetBtn.classList.remove("show");
+    eligible=false;stage.classList.remove("live");billEl.focus();
+  });
+
+  // ---- settings ----
+  const overlay=document.getElementById("overlay");
+  function openSettings(){
+    document.getElementById("cfgThreshold").value=config.threshold;
+    const wrap=document.getElementById("cfgPrizes");wrap.innerHTML="";
+    config.prizes.forEach((p,i)=>{
+      const d=document.createElement("div");d.className="field";
+      d.innerHTML=`<label><span class="swatch" style="background:${COLORS[i]}"></span>Slot ${i+1}</label>
+                   <input data-i="${i}" value="${p.replace(/"/g,'&quot;')}">`;
+      wrap.appendChild(d);
+    });
+    overlay.classList.add("show");
+  }
+  document.getElementById("gear").addEventListener("click",openSettings);
+  overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.classList.remove("show");});
+
+  document.getElementById("saveBtn").addEventListener("click",()=>{
+    const t=parseFloat(document.getElementById("cfgThreshold").value);
+    if(t>0)config.threshold=t;
+    document.querySelectorAll("#cfgPrizes input").forEach(inp=>{
+      const i=+inp.dataset.i, v=inp.value.trim();
+      if(v)config.prizes[i]=v;
+    });
+    persist();draw();overlay.classList.remove("show");
+    if(billEl.value)checkBill();
+  });
+</script>
+</body>
+</html>
